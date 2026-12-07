@@ -29,7 +29,7 @@ export interface DaemonConfig {
 export class UsageError extends Error {}
 
 /** The one-line usage shown on CLI errors and by `baton --help`. */
-export const USAGE = 'usage: baton [daemon] [--port N] [--data DIR]';
+export const USAGE = 'usage: baton [--port N] [--data DIR] | baton service <command>';
 
 const DEFAULT_PORT = 7600;
 
@@ -45,10 +45,20 @@ interface FileConfig {
 
 const CONFIG_KEYS = ['port', 'data_dir'] as const;
 
-export function resolveConfig(
+export type ServiceAction = 'install' | 'status' | 'start' | 'stop' | 'restart' | 'uninstall';
+
+export type CliCommand =
+  | { kind: 'foreground' }
+  | { kind: 'service'; action: ServiceAction };
+
+export interface CliInvocation {
+  command: CliCommand;
+  values: { data?: string; port?: string };
+}
+
+export function parseCli(
   argv: string[] = process.argv.slice(2),
-  env: NodeJS.ProcessEnv = process.env,
-): DaemonConfig {
+): CliInvocation {
   let values: { port?: string; data?: string };
   let positionals: string[];
   try {
@@ -66,10 +76,32 @@ export function resolveConfig(
     throw new UsageError(`${(err as Error).message} (${USAGE})`);
   }
 
-  const positional = positionals[0];
-  if (positional !== undefined && positional !== 'daemon') {
-    throw new UsageError(`unknown command: ${positional} (expected: baton [daemon])`);
+  const [subcommand, action] = positionals;
+  if (subcommand === undefined) {
+    return { command: { kind: 'foreground' }, values };
   }
+
+  if (subcommand === 'service') {
+    const serviceActions: ServiceAction[] = ['install', 'status', 'start', 'stop', 'restart', 'uninstall'];
+    if (!serviceActions.includes(action as ServiceAction)) {
+      throw new UsageError(`unknown service command: ${action ?? '(missing)'} (expected: ${serviceActions.join('|')})`);
+    }
+    if (positionals.length > 2) {
+      throw new UsageError(`unexpected argument: ${positionals[2]} (${USAGE})`);
+    }
+    return { command: { kind: 'service', action: action as ServiceAction }, values };
+  }
+
+  if (subcommand === 'daemon') {
+    throw new UsageError('unknown command: daemon; run baton to start Baton in the foreground');
+  }
+
+  throw new UsageError(`unknown command: ${subcommand} (${USAGE})`);
+}
+
+export function resolveConfig(invocation: CliInvocation = parseCli()): DaemonConfig {
+  const { values } = invocation;
+  const env = process.env;
 
   const fileConfig = readConfigFile(configFilePath());
 

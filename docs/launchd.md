@@ -1,22 +1,28 @@
-# Auto-start with launchd (macOS)
+# Manage the macOS service
 
-The daemon runs in the foreground; for auto-start, install a launchd agent. The template below is the single source — copy it and replace the two placeholders.
-
-1. Find the installed binary: `command -v baton`
-2. Copy the template to `~/Library/LaunchAgents/com.baton.daemon.plist` and replace the placeholders — `{{PATH_TO_BATON}}` with the binary path from step 1, `{{HOME}}` with your home directory.
-3. Load and start it:
+`baton` runs the daemon in the foreground. `baton service install` installs and starts a macOS user-level LaunchAgent. It configures login startup and restarts the daemon after a crash.
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.baton.daemon.plist
+baton service install
 ```
 
-Stop and unload:
+Use these commands to inspect and manage it:
 
 ```sh
-launchctl bootout gui/$(id -u)/com.baton.daemon
+baton service status
+baton service start
+baton service stop
+baton service restart
+baton service uninstall
 ```
 
-Template (`RunAtLoad` starts it at login; `KeepAlive` restarts it after a crash):
+The service uses the resolved `--port` and `--data` values at install time and stores them in `~/Library/LaunchAgents/com.baton.daemon.plist`. Its log is `~/Library/Logs/baton.log`. `uninstall` removes the plist and service registration; it never deletes `data.db`.
+
+```sh
+baton service uninstall
+```
+
+`install` requires a fixed port. If another healthy Baton process already uses that port, stop it before installing. The generated LaunchAgent runs the installed package's Node entry point directly.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,8 +34,8 @@ Template (`RunAtLoad` starts it at login; `KeepAlive` restarts it after a crash)
 
     <key>ProgramArguments</key>
     <array>
-        <string>{{PATH_TO_BATON}}</string>
-        <string>daemon</string>
+        <string>{{NODE}}</string>
+        <string>{{PATH_TO_DIST_INDEX_JS}}</string>
     </array>
 
     <key>RunAtLoad</key>
@@ -49,4 +55,4 @@ Template (`RunAtLoad` starts it at login; `KeepAlive` restarts it after a crash)
 </plist>
 ```
 
-Other platforms: run `baton daemon` under your service manager of choice (systemd user unit, Windows service wrapper). The daemon is foreground-only by design; anything that supervises a foreground process works.
+Other platforms: run `baton` under your service manager of choice (systemd user unit, Windows service wrapper). The daemon is foreground-only by design; anything that supervises a foreground process works.
