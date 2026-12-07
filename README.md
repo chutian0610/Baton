@@ -45,7 +45,7 @@ baton --help       # prints a usage line — confirms the command is wired up
 Start the daemon in the foreground:
 
 ```sh
-baton daemon
+baton
 # {"event":"listening","address":"127.0.0.1","port":7600}
 ```
 
@@ -62,7 +62,7 @@ curl -s http://127.0.0.1:7600/healthz
 # {"status":"ok"}
 ```
 
-Stop it with Ctrl-C. There is no built-in service installation; for auto-start see [docs/launchd.md](docs/launchd.md).
+Stop it with Ctrl-C. For a macOS user service, use `baton service`; see [docs/launchd.md](docs/launchd.md).
 
 The MCP endpoint speaks streamable HTTP — client configuration for common hosts, the 11-tool surface, the full HTTP API reference, and a cookbook of query recipes live in the docs linked above. Start with [docs/examples.md](docs/examples.md) for the capture-first flow, progress/blocked semantics, agent provenance, and a query cookbook. The Web UI at `/ui` is the human's window: [docs/web-ui.md](docs/web-ui.md).
 
@@ -125,7 +125,7 @@ Tests are process-level by design: every suite boots the **built** daemon as a s
 The end-to-end journey (`tests/integration.test.ts`) can also verify a **live instance**:
 
 ```sh
-baton daemon --port 7601 --data /tmp/baton-accept
+baton --port 7601 --data /tmp/baton-accept
 BATON_ACCEPTANCE_URL=http://127.0.0.1:7601 npx vitest run tests/integration.test.ts
 ```
 

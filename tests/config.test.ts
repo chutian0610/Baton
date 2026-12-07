@@ -281,7 +281,7 @@ test('--help and -h print the usage to stdout and exit 0 without starting a serv
   for (const flag of ['--help', '-h']) {
     const { code, stdout, stderr } = await runDaemonExpectExit({ argv: [flag], home });
     expect(code).toBe(0);
-    expect(stdout).toContain('usage: baton [daemon] [--port N] [--data DIR]');
+    expect(stdout).toContain('usage: baton [--port N] [--data DIR]');
     expect(stdout).not.toContain('listening'); // no server was started
     expect(stderr).toBe('');
   }
@@ -292,4 +292,28 @@ test('an unknown CLI flag still exits non-zero with the usage hint on stderr', a
   const { code, stderr } = await runDaemonExpectExit({ argv: ['--wat'], home });
   expect(code).not.toBe(0);
   expect(stderr).toContain('usage: baton');
+});
+
+test('daemon subcommand is rejected with the foreground command', async () => {
+  const home = await tempHome();
+  const { code, stderr } = await runDaemonExpectExit({ argv: ['daemon'], home });
+  expect(code).not.toBe(0);
+  expect(stderr).toContain('unknown command: daemon');
+  expect(stderr).toContain('run baton to start Baton in the foreground');
+});
+
+test('service requires a supported action', async () => {
+  const home = await tempHome();
+  const { code, stderr } = await runDaemonExpectExit({ argv: ['service', 'nope'], home });
+  expect(code).not.toBe(0);
+  expect(stderr).toContain('unknown service command: nope');
+  expect(stderr).toContain('install|status|start|stop|restart|uninstall');
+});
+
+test('service is limited to macOS without touching launchd', async () => {
+  if (process.platform === 'darwin') return;
+  const home = await tempHome();
+  const { code, stderr } = await runDaemonExpectExit({ argv: ['service', 'status'], home });
+  expect(code).not.toBe(0);
+  expect(stderr).toContain('baton service is currently supported on macOS only');
 });
