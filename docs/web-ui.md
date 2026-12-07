@@ -8,7 +8,7 @@ Baton's surfaces each have one audience (ADR-0006, `CONTEXT.md` → Surface): ag
 
 ## Layout
 
-Three panes (Todoist-style, light):
+Three panes (Todoist-style, using the v0.4 "instrument phosphor" dark theme):
 
 - **Sidebar** — the three views with live counts (**Open / Today / Blocked**) and the **Projects** section (All projects / Unbound / each project with a stable color dot and its open-task count). Selecting here is the scope for everything to the right.
 - **Main list** — a quick-add bar, a slim toggle row, and the **task tree**.
