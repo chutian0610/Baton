@@ -16,7 +16,7 @@
 
 - **Domain glossary (normative)**: `CONTEXT.md`
 - **Architecture decisions**: `docs/adr/`
-- **Specs**: GitHub issues #1 (v1), #12 (v0.2 capture-first), #22 (v0.3 Web UI)
+- **Specs**: GitHub issues #1 (v1), #12 (v0.2 capture-first), #22 (v0.3 Web UI), #49 (v0.4 UI polish)
 - **Package**: [@chutian0610/baton](https://www.npmjs.com/package/@chutian0610/baton)
 
 ## Install
