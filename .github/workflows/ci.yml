@@ -1,8 +1,7 @@
 name: CI
 
-# Every push to main and every pull request runs the full process-level suite
-# (build + 179 tests against a real spawned daemon). Release publishing has its
-# own workflow (npm-publish.yml) on v* tags.
+# Every push to main and every pull request runs the process-level and browser
+# suites against built daemons. Release publishing has its own workflow.
 
 on:
   push:
@@ -27,3 +26,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore

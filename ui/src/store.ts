@@ -104,6 +104,7 @@ export interface Store {
   toggleStatusInFilter(status: TaskStatus): void;
   setShowHidden(show: boolean): void;
   setQuery(query: string): void;
+  resetStatusFilters(): void;
   toggleExpanded(id: number): void;
 }
 
@@ -212,6 +213,10 @@ export function createStore(options: StoreOptions = {}): Store {
     },
     setQuery(query: string) {
       state.query = query;
+    },
+    resetStatusFilters() {
+      state.status.tab = 'open';
+      state.status.statuses = null;
     },
     toggleExpanded(id: number) {
       if (state.expanded.has(id)) {

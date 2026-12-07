@@ -109,7 +109,7 @@ async function submitChild(): Promise<void> {
 }
 
 function dueLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 </script>
 
@@ -150,7 +150,7 @@ function dueLabel(iso: string): string {
       <span v-if="node.childCount > 0" class="subtask-count" :class="{ done: expanded }">{{ node.childCount }}</span>
 
       <span class="row-meta">
-        <span v-if="task.due !== null" class="due">{{ dueLabel(task.due) }}</span>
+        <span v-if="task.due !== null" class="due" :title="task.due">{{ dueLabel(task.due) }}</span>
         <span v-if="task.priority" class="prio">{{ task.priority }}</span>
         <span v-if="task.projectName" class="project-chip"><span class="project-dot" /> {{ task.projectName }}</span>
         <span v-for="tag in task.tags" :key="tag" class="tag-chip">{{ tag }}</span>

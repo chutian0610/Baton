@@ -99,6 +99,8 @@ interface DiffEntry {
   field: string;
   before: string;
   after: string;
+  beforeRaw: string;
+  afterRaw: string;
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -124,20 +126,37 @@ function formatValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
+function auditValue(field: string, value: unknown): string {
+  if (field === 'projectId' && typeof value === 'number') {
+    const project = projects.value.find((entry) => entry.id === value);
+    return project === undefined ? `#${value}` : `${project.name} (current) #${value}`;
+  }
+  if ((field === 'due' || field === 'hiddenUntil') && typeof value === 'string') {
+    return formatWhen(value);
+  }
+  return formatValue(value);
+}
+
+function rawValue(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 function diffEntries(change: Change): DiffEntry[] {
   return Object.entries(change.diff)
     .filter(([field, delta]) => field === 'title' || JSON.stringify(delta.before) !== JSON.stringify(delta.after))
     .map(([field, delta]) => ({
       field: humanField(field),
-      before: formatValue(delta.before),
-      after: formatValue(delta.after),
+      before: auditValue(field, delta.before),
+      after: auditValue(field, delta.after),
+      beforeRaw: rawValue(delta.before),
+      afterRaw: rawValue(delta.after),
     }));
 }
 
-function createSummary(change: Change): { field: string; value: string }[] {
+function createSummary(change: Change): { field: string; value: string; raw: string }[] {
   return Object.entries(change.diff)
     .filter(([field, delta]) => field !== 'title' && delta.before === null && delta.after !== null)
-    .map(([field, delta]) => ({ field: humanField(field), value: formatValue(delta.after) }))
+    .map(([field, delta]) => ({ field: humanField(field), value: auditValue(field, delta.after), raw: rawValue(delta.after) }))
     .filter((entry) => entry.value !== '(empty)');
 }
 
@@ -146,7 +165,7 @@ function actorLabel(actor: Actor): string {
 }
 
 function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString();
+  return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 function formatInterval(startedAt: string, endedAt: string | null): string {
@@ -336,6 +355,7 @@ onUnmounted(stopPolling);
     <p v-if="actionError" class="error">{{ actionError }}</p>
 
     <section class="transitions">
+      <h2>Status actions</h2>
       <button
         v-for="target in targets"
         :key="target"
@@ -349,6 +369,7 @@ onUnmounted(stopPolling);
     </section>
 
     <section class="fields">
+      <h2>Task properties</h2>
       <div class="prop-row">
         <span class="prop-label">Project</span>
         <select
@@ -376,27 +397,6 @@ onUnmounted(stopPolling);
       </div>
 
       <div class="prop-row">
-        <span class="prop-label">Effort</span>
-        <template v-if="editingField === 'effort'">
-          <input
-            v-model="draft"
-            class="field-editor"
-            type="text"
-            aria-label="Edit effort"
-            @keydown.enter.prevent="saveEdit('effort')"
-            @keydown.esc.prevent="cancelEdit"
-          />
-          <button type="button" class="mini-btn" @click="saveEdit('effort')">✓</button>
-          <button type="button" class="mini-btn" @click="cancelEdit">✕</button>
-        </template>
-        <template v-else>
-          <button type="button" class="prop-value" :class="{ empty: detail.task.effort === null }" @click="startEdit('effort')">
-            {{ detail.task.effort ?? '—' }}
-          </button>
-        </template>
-      </div>
-
-      <div class="prop-row">
         <span class="prop-label">Due</span>
         <template v-if="editingField === 'due'">
           <input
@@ -415,9 +415,32 @@ onUnmounted(stopPolling);
             type="button"
             class="prop-value"
             :class="{ empty: detail.task.due === null }"
+            :title="detail.task.due ?? undefined"
             @click="startEdit('due')"
           >
             {{ detail.task.due === null ? '—' : formatWhen(detail.task.due) }}
+          </button>
+        </template>
+      </div>
+
+      <h3 class="properties-subheading">More properties</h3>
+      <div class="prop-row">
+        <span class="prop-label">Effort</span>
+        <template v-if="editingField === 'effort'">
+          <input
+            v-model="draft"
+            class="field-editor"
+            type="text"
+            aria-label="Edit effort"
+            @keydown.enter.prevent="saveEdit('effort')"
+            @keydown.esc.prevent="cancelEdit"
+          />
+          <button type="button" class="mini-btn" @click="saveEdit('effort')">✓</button>
+          <button type="button" class="mini-btn" @click="cancelEdit">✕</button>
+        </template>
+        <template v-else>
+          <button type="button" class="prop-value" :class="{ empty: detail.task.effort === null }" @click="startEdit('effort')">
+            {{ detail.task.effort ?? '—' }}
           </button>
         </template>
       </div>
@@ -441,6 +464,7 @@ onUnmounted(stopPolling);
             type="button"
             class="prop-value"
             :class="{ empty: detail.task.hiddenUntil === null }"
+            :title="detail.task.hiddenUntil ?? undefined"
             @click="startEdit('hiddenUntil')"
           >
             {{ detail.task.hiddenUntil === null ? '—' : formatWhen(detail.task.hiddenUntil) }}
@@ -505,7 +529,7 @@ onUnmounted(stopPolling);
     <section v-if="detail.intervals.length > 0 || detail.totalActiveMs > 0" class="intervals">
       <h2>Intervals</h2>
       <ul>
-        <li v-for="interval in detail.intervals" :key="interval.id">
+        <li v-for="interval in detail.intervals" :key="interval.id" :title="`${interval.startedAt} — ${interval.endedAt ?? 'active'}`">
           {{ formatInterval(interval.startedAt, interval.endedAt) }}
         </li>
       </ul>
@@ -520,7 +544,7 @@ onUnmounted(stopPolling);
           <blockquote>{{ annotation.body }}</blockquote>
           <p class="meta">
             <span class="actor-chip" :class="`actor-${annotation.actor.kind}`">{{ actorLabel(annotation.actor) }}</span>
-            <span :title="formatWhen(annotation.createdAt)">{{ timeAgo(annotation.createdAt) }}</span>
+            <time :datetime="annotation.createdAt" :title="annotation.createdAt">{{ timeAgo(annotation.createdAt) }}</time>
           </p>
         </li>
       </ul>
@@ -531,7 +555,7 @@ onUnmounted(stopPolling);
     </section>
 
     <section class="changes">
-      <h2>History <span class="meta">({{ changes.length }} of {{ changesTotal }})</span></h2>
+      <h2>Change Log <span class="meta">({{ changes.length }} of {{ changesTotal }})</span></h2>
       <p v-if="changes.length === 0" class="meta">No changes recorded yet.</p>
       <ul class="timeline">
         <li v-for="change in changes" :key="change.id" class="change-row">
@@ -539,20 +563,24 @@ onUnmounted(stopPolling);
           <div class="change-body">
             <div class="change-head">
               <span class="actor-chip" :class="`actor-${change.actor.kind}`">{{ actorLabel(change.actor) }}</span>
-              <span class="change-time" :title="formatWhen(change.createdAt)">{{ timeAgo(change.createdAt) }}</span>
+              <time class="change-time" :datetime="change.createdAt" :title="change.createdAt">{{ timeAgo(change.createdAt) }}</time>
             </div>
             <p v-if="createSummary(change).length > 0" class="change-created">
               Created
-              <span v-for="entry in createSummary(change)" :key="entry.field" class="created-chip">
+              <span v-for="entry in createSummary(change)" :key="entry.field" class="created-chip" :title="entry.raw">
                 {{ entry.field }}: {{ entry.value }}
               </span>
             </p>
             <div v-for="entry in diffEntries(change)" :key="entry.field" class="diff-entry">
               <span class="diff-field">{{ entry.field }}</span>
-              <span class="diff-before">{{ entry.before }}</span>
+              <span class="diff-before" :title="entry.beforeRaw">{{ entry.before }}</span>
               <span class="diff-arrow">→</span>
-              <span class="diff-after">{{ entry.after }}</span>
+              <span class="diff-after" :title="entry.afterRaw">{{ entry.after }}</span>
             </div>
+            <details class="audit-raw">
+              <summary>Stored values</summary>
+              <pre>{{ JSON.stringify(change.diff, null, 2) }}</pre>
+            </details>
           </div>
         </li>
       </ul>

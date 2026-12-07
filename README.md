@@ -12,7 +12,7 @@
 - **Capture-first** — every task starts Unbound; binding to a Project is an explicit, subtree-wide act. Tasks nest as a single-parent tree, ordering is a dependency DAG, and every change is recorded in an append-only change log with the surface that made it
 - **SQLite-backed** — all state in one file under `~/.baton/`
 
-**Documentation**: [MCP client setup](docs/mcp-clients.md) · [HTTP API reference](docs/http-api.md) · [Web UI](docs/web-ui.md) · [Usage examples](docs/examples.md) · [Auto-start with launchd](docs/launchd.md)
+**Documentation**: [MCP client setup](docs/mcp-clients.md) · [HTTP API reference](docs/http-api.md) · [Web UI](docs/web-ui.md) · [Browser testing](docs/browser-testing.md) · [Usage examples](docs/examples.md) · [Auto-start with launchd](docs/launchd.md)
 
 - **Domain glossary (normative)**: `CONTEXT.md`
 - **Architecture decisions**: `docs/adr/`
@@ -117,6 +117,7 @@ Short version — `CONTEXT.md` is the normative glossary:
 npm install   # installs dev deps, builds dist/ (daemon via tsc, ui via vite) via prepare
 npm run build # tsc + vue-tsc + vite build (daemon + ui bundle)
 npm test      # the full process-level suite; spawns the real daemon (build first)
+npm run test:browser  # builds, then runs isolated Chromium smoke (install browser first)
 ```
 
 Tests are process-level by design: every suite boots the **built** daemon as a subprocess on a random port with a temp data directory, then asserts only external behavior — HTTP responses via `fetch`, MCP via the official client SDK. No mocks anywhere.

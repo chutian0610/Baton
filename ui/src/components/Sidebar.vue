@@ -83,7 +83,7 @@ async function submitProject(): Promise<void> {
 }
 
 const VIEWS: { name: ViewName; label: string }[] = [
-  { name: 'open', label: 'Open' },
+  { name: 'open', label: 'Tasks' },
   { name: 'today', label: 'Today' },
   { name: 'blocked', label: 'Blocked' },
 ];

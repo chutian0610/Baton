@@ -18,6 +18,8 @@ let daemon: DaemonHandle;
 let targetId: number;
 let blockerId: number;
 let parentId: number;
+let projectId: number;
+let targetDue: string;
 
 const ORIGIN = () => `http://127.0.0.1:${daemon.port}`;
 
@@ -98,7 +100,8 @@ beforeAll(async () => {
   (globalThis as unknown as { happyDOM: { setURL: (url: string) => void } }).happyDOM.setURL(daemon.baseUrl);
   globalThis.fetch = window.fetch.bind(globalThis);
 
-  await post('/projects', { name: 'detail-p', paths: ['/workspace/detail-p'] });
+  const project = await post('/projects', { name: 'detail-p', paths: ['/workspace/detail-p'] });
+  projectId = ((await project.json()) as { project: { id: number } }).project.id;
 
   const now = Date.now();
   const parent = await post('/tasks', { title: 'the parent', project: 'detail-p' });
@@ -116,7 +119,7 @@ beforeAll(async () => {
     tags: ['audit'],
     priority: 'H',
     effort: '2h',
-    due: new Date(now + 24 * 3600_000).toISOString(),
+    due: (targetDue = new Date(now + 24 * 3600_000).toISOString()),
   });
   expect(target.status).toBe(201);
   targetId = target.json.task.id;
@@ -191,6 +194,16 @@ test('the deep link opens the right task with every stored field', async () => {
   await wrapper.unmount();
 });
 
+test('detail dates are English and retain the stored value; history labels current Project context', async () => {
+  const wrapper = await mountDetail(targetId);
+  const due = wrapper.findAll('.prop-row').find((row) => row.text().startsWith('Due'))!.find('button');
+  expect(due.text()).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  expect(due.attributes('title')).toBe(targetDue);
+  await waitFor(() => wrapper.find('.changes').text().includes(`detail-p (current) #${projectId}`), 'current project in audit');
+  expect(wrapper.findAll('.created-chip').some((chip) => chip.attributes('title') === String(projectId))).toBe(true);
+  await wrapper.unmount();
+});
+
 test('dependencies render read-only with title, status and blocked state', async () => {
   const wrapper = await mountDetail(targetId);
   await waitForSection(wrapper, 'Dependencies');
@@ -233,14 +246,14 @@ test('intervals render with their span and the total active time', async () => {
 
 test('the history timeline is newest-first with structured diffs and actor attribution', async () => {
   const wrapper = await mountDetail(targetId);
-  await waitForSection(wrapper, 'History');
+  await waitForSection(wrapper, 'Change Log');
   // the section renders before its paged rows land — wait for the data, not the shell
   await waitFor(
-    () => section(wrapper, 'History')!.findAll('.change-row').length >= 3,
+    () => section(wrapper, 'Change Log')!.findAll('.change-row').length >= 3,
     'history rows rendered',
   );
 
-  const history = section(wrapper, 'History');
+  const history = section(wrapper, 'Change Log');
   const rows = history.findAll('.change-row');
   expect(rows.length).toBeGreaterThanOrEqual(3);
 
@@ -300,7 +313,7 @@ test('the detail window follows external mutations (polling refresh)', async () 
   window.history.pushState({}, '', `/ui/tasks/${targetId}`);
   window.dispatchEvent(new Event('popstate'));
   await waitFor(() => wrapper.find('h1').exists(), 'detail rendered');
-  await waitForSection(wrapper, 'History');
+  await waitForSection(wrapper, 'Change Log');
 
   // an agent mutates the task behind the human's back
   const patch = await fetch(`${daemon.baseUrl}/tasks/${targetId}`, {
