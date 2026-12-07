@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, provide, ref } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import NewTaskForm from './components/NewTaskForm.vue';
 import Sidebar from './components/Sidebar.vue';
 import StatusDropdown from './components/StatusDropdown.vue';
@@ -37,6 +37,54 @@ onUnmounted(() => {
 });
 
 const detailId = computed(() => (route.value.name === 'task' ? route.value.id : null));
+const listElement = ref<HTMLElement | null>(null);
+let listScrollTop = 0;
+
+const emptyState = computed(() => {
+  if (store.state.query.trim() !== '') {
+    return { title: 'No matching tasks', description: 'Try a different search or clear it to see this view.', action: 'Clear search' };
+  }
+  if (store.state.view !== 'open') {
+    return {
+      title: store.state.view === 'today' ? 'Nothing due today' : 'No blocked tasks',
+      description: 'Other tasks may still be available in Tasks.',
+      action: 'View tasks',
+    };
+  }
+  if (store.state.status.tab !== 'open' || store.state.status.statuses !== null) {
+    return { title: 'No tasks with these statuses', description: 'Reset the status selection to see open tasks.', action: 'Reset status' };
+  }
+  return { title: 'No tasks here yet', description: 'Capture a task in the selected Project to get started.', action: 'Add a task' };
+});
+
+function emptyAction(): void {
+  if (store.state.query.trim() !== '') {
+    store.setQuery('');
+  } else if (store.state.view !== 'open') {
+    store.setView('open');
+  } else if (store.state.status.tab !== 'open' || store.state.status.statuses !== null) {
+    store.resetStatusFilters();
+  } else {
+    listElement.value?.querySelector<HTMLInputElement>('.quick-add-title')?.focus();
+  }
+}
+
+function rememberListScroll(): void {
+  if (listElement.value && getComputedStyle(listElement.value).display !== 'none') {
+    listScrollTop = listElement.value.scrollTop;
+  }
+}
+
+watch(detailId, async (id, previousId) => {
+  if (id !== null && previousId === null) {
+    rememberListScroll();
+  } else if (id === null && previousId !== null) {
+    await nextTick();
+    if (listElement.value) {
+      listElement.value.scrollTop = listScrollTop;
+    }
+  }
+});
 </script>
 
 <template>
@@ -51,7 +99,7 @@ const detailId = computed(() => (route.value.name === 'task' ? route.value.id : 
       @created="store.refresh()"
     />
 
-    <main class="main">
+    <main ref="listElement" class="main">
       <div class="list-toolbar">
         <StatusTabs
           :tab="store.state.status.tab"
@@ -83,13 +131,19 @@ const detailId = computed(() => (route.value.name === 'task' ? route.value.id : 
 
       <main class="list">
         <p v-if="store.state.loading && store.state.lastSync === null" class="list-state">Loading…</p>
-        <p v-else-if="store.tree.value.length === 0" class="list-state">No tasks in view.</p>
+        <p v-else-if="store.state.error" class="list-state error" role="alert">{{ store.state.error }}</p>
+        <div v-else-if="store.tree.value.length === 0" class="list-state">
+          <h2>{{ emptyState.title }}</h2>
+          <p>{{ emptyState.description }}</p>
+          <button type="button" @click="emptyAction">{{ emptyState.action }}</button>
+        </div>
         <TaskTree v-else :nodes="store.tree.value" :now="store.state.lastSync ?? 0" />
       </main>
     </main>
 
     <aside v-if="detailId !== null" class="detail-panel">
       <div class="panel-head">
+        <button type="button" class="panel-back" @click="navigate('/ui')">← Back to tasks</button>
         <button type="button" class="panel-close" aria-label="Close task detail" @click="navigate('/ui')">✕</button>
       </div>
       <div class="panel-body">

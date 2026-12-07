@@ -8,11 +8,14 @@ Baton's surfaces each have one audience (ADR-0006, `CONTEXT.md` → Surface): ag
 
 ## Layout
 
-Three panes (Todoist-style, using the v0.4 "instrument phosphor" dark theme):
+An elastic desktop layout (using the v0.4 "instrument phosphor" dark theme):
 
-- **Sidebar** — the three views with live counts (**Open / Today / Blocked**) and the **Projects** section (All projects / Unbound / each project with a stable color dot and its open-task count). Selecting here is the scope for everything to the right.
+- **Sidebar** — the three views with live counts (**Tasks / Today / Blocked**) and the **Projects** section (All projects / Unbound / each project with a stable color dot and its open-task count). Selecting here is the scope for everything to the right.
 - **Main list** — a quick-add bar, a slim toggle row, and the **task tree**.
-- **Detail panel** — clicking a task's title (or deep-linking to `/ui/tasks/<id>`) slides in the audit window next to the list; `✕` closes it.
+- **Detail panel** — clicking a task's title (or deep-linking to `/ui/tasks/<id>`) opens the audit window next to the list when space permits. On narrower laptop windows it occupies the region beside the sidebar, with a **Back to tasks** action. Returning preserves the current Project, view, status filters, search, expanded tree, and list scroll. Resizing keeps the selected task.
+
+The reusable real-browser smoke and its local/CI commands are documented in
+[browser-testing.md](browser-testing.md).
 
 ## Views and scoping
 
@@ -23,6 +26,9 @@ A browser has no working directory, so **Current Project resolution does not app
 ### Hidden gating and search
 
 Tasks whose `hidden_until` is still in the future are gated out of the Open tab (and Today/Blocked) unless **Show hidden** is switched on — rules built for an agent's attention, not a supervisor's; the gate lifts automatically once the timestamp passes. The **search box** in the toolbar narrows the current view by title or tag substring (case-insensitive) — combined with the tabs and filters, not instead of them.
+
+Empty views offer a task capture path. Search and status filters with no matches
+offer a way to clear the narrowing control without changing Project scope.
 
 ## The task tree (nested tasks)
 
@@ -52,6 +58,11 @@ The audit window, next to the list:
 - **project binding** — the Project row is a select (Unbound + every project); changing it moves the task and its whole subtree in one cascade (ADR-0006 second amendment)
 
 The panel re-polls on its own (paused while hidden), so an agent mutating the task mid-audit is visible without re-navigation.
+Task dates use English labels in the browser's local time zone. Exact stored
+timestamps are available on the date controls; each Change Log entry can expand
+**Stored values** to show its original diff. Historical Project references show
+the stable ID and, when resolvable, the Project's **current** name without
+treating it as a historical name.
 
 ## Projects
 

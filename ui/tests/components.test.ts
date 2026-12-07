@@ -117,7 +117,7 @@ test('the sidebar shows views with counts and switches the active view', async (
   expect(rowTitles(wrapper)).toEqual(['child due earlier']);
   expect(sidebarItem(wrapper, 'Today').classes()).toContain('active');
 
-  await sidebarItem(wrapper, 'Open').trigger('click');
+  await sidebarItem(wrapper, 'Tasks').trigger('click');
   await wrapper.vm.$nextTick();
   expect(rowTitles(wrapper)).toContain('parent tree node');
 
